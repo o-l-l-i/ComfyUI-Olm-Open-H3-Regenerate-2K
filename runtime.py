@@ -1,5 +1,6 @@
 """Run the released short-step refinement with native ComfyUI sampling."""
 
+import inspect
 import math
 import logging
 
@@ -291,13 +292,17 @@ def refine_latents(model, conditioning, video, audio, seed, steps=3, sparse=True
     return sample_latents(model, conditioning, video, audio, seed, sigmas, sparse)
 
 
+# Newer ComfyUI versions require this argument; False keeps the previous behaviour.
+SPARSE_EXTRAS = {"spark_attn": False} if "spark_attn" in inspect.signature(apply_block_sparse_attention).parameters else {}
+
+
 def sample_latents(model, conditioning, video, audio, seed, sigmas, sparse=True):
     patched = model
     if sparse:
         patched = apply_block_sparse_attention(
             model, tau=1.75, topk_ratio=0.0, vsa=False, start_percent=0.0, end_percent=1.0,
             min_tokens=0, dense_blocks=set(), sink_conditioning="exact_kv_and_rows",
-            extra_tokens=0, verbose=True,
+            extra_tokens=0, verbose=True, **SPARSE_EXTRAS,
         )
     device = model_management.get_torch_device()
     noise = torch.randn(video.shape, dtype=torch.float32, device=device,
